@@ -29,6 +29,16 @@ export const ORDER_TYPES = [
 const shortText = (max: number) => z.string().max(max)
 const price = z.number().finite()
 
+/**
+ * Magic number của lệnh. MQL5 lưu dạng `long` 64-bit; EA bên thứ ba có thể đặt magic vượt
+ * 2^53-1 mà JS không biểu diễn chính xác. Đây là trường phụ nên giá trị ngoài khoảng an toàn
+ * bị bỏ (undefined) thay vì trả 400 cho cả lô sự kiện (làm EA kẹt hàng đợi).
+ */
+const magic = z.preprocess(
+  (v) => (typeof v === 'number' && Number.isSafeInteger(v) ? v : undefined),
+  z.number().int().optional(),
+)
+
 export const positionSchema = z.object({
   ticket: z.number().int().nonnegative(),
   symbol: shortText(32),
@@ -41,7 +51,7 @@ export const positionSchema = z.object({
   profit: z.number().finite().optional(),
   swap: z.number().finite().optional(),
   comment: shortText(128).optional(),
-  magic: z.number().int().optional(),
+  magic,
 })
 export type Position = z.infer<typeof positionSchema>
 
@@ -60,7 +70,7 @@ export const tradeEventSchema = z.object({
   swap: z.number().finite().optional(),
   commission: z.number().finite().optional(),
   comment: shortText(128).optional(),
-  magic: z.number().int().optional(),
+  magic,
 })
 export type TradeEvent = z.infer<typeof tradeEventSchema>
 

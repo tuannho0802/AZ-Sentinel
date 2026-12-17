@@ -199,6 +199,17 @@ string PNull(const double v) // sl/tp: 0 nghia la khong dat
    return (v > 0.0) ? P(v) : "null";
 }
 
+// Truong ",\"magic\":N" cho JSON. JS/Zod chi nhan so nguyen an toan (|N| <= 2^53-1); EA khac
+// co the dat magic lon hon (vd. 18 chu so) lam Gateway tra 400 va ket ca hang doi su kien.
+// Ngoai khoang thi bo truong (schema de optional).
+string MagicField(const long m)
+{
+   const long MAX_SAFE = 9007199254740991;
+   if (m > MAX_SAFE || m < -MAX_SAFE)
+      return "";
+   return ",\"magic\":" + IntegerToString(m);
+}
+
 string ApiKeyOrAuto()
 {
    // De trong InpApiKey: gui "auto", Gateway/cloud tu gan lien ket theo token ca nhan.
@@ -1108,7 +1119,7 @@ string BuildPositions(string &hash, int &total, bool &truncated)
              ",\"profit\":" + Num(PositionGetDouble(POSITION_PROFIT)) +
              ",\"swap\":" + Num(PositionGetDouble(POSITION_SWAP)) +
              ",\"comment\":" + Q(StringSubstr(PositionGetString(POSITION_COMMENT), 0, 128)) +
-             ",\"magic\":" + IntegerToString(PositionGetInteger(POSITION_MAGIC)) + "}";
+             MagicField(PositionGetInteger(POSITION_MAGIC)) + "}";
       written++;
    }
    hash = StringFormat("%I64x", h);
@@ -1307,7 +1318,7 @@ string BuildDealEvent(const ulong deal, long &dealTime)
       json += ",\"profit\":" + Num(profit) + ",\"swap\":" + Num(swap) + ",\"commission\":" + Num(commission);
    }
    json += ",\"comment\":" + Q(StringSubstr(HistoryDealGetString(deal, DEAL_COMMENT), 0, 128)) +
-           ",\"magic\":" + IntegerToString(HistoryDealGetInteger(deal, DEAL_MAGIC)) + "}";
+           MagicField(HistoryDealGetInteger(deal, DEAL_MAGIC)) + "}";
    return json;
 }
 

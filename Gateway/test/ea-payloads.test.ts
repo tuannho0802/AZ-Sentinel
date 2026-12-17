@@ -87,6 +87,20 @@ describe('payload EA sinh ra', () => {
     expect(eventRequestSchema.parse(JSON.parse(risk)).reason).toEqual(['trade_event', 'risk'])
   })
 
+  it('magic vượt 2^53-1 (EA bên thứ ba) không làm hỏng cả lô: bỏ magic, giữ sự kiện', () => {
+    // EA cũ (<= 0.7.0) gửi nguyên long 64-bit; trước đây Gateway trả 400 invalid_body:events.N.magic.
+    const ev = (t: number, magic: string) =>
+      `{"kind":"open","deal_ticket":${t},"position_id":${t},"symbol":"XAUUSDc","type":"buy","volume":0.05,"time":1760000000,"price":3684.52,"sl":null,"tp":null,"comment":"","magic":${magic}}`
+    const body = `{${ident},"seq":7,"reason":["trade_event"],"events":[${ev(1, '20260101')},${ev(2, '9223372036854775807')},${ev(3, '-9223372036854775807')}],"snap":${snap}}`
+    const r = eventRequestSchema.parse(JSON.parse(body))
+    expect(r.events).toHaveLength(3)
+    expect(r.events[0]?.magic).toBe(20260101)
+    expect(r.events[1]?.magic).toBeUndefined()
+    expect(r.events[2]?.magic).toBeUndefined()
+    const pos = `{${ident},"seq":8,"samples":[{"t":1,"eq":1.00,"bal":1.00,"fl":0.00,"ml":null}],"positions":[{"ticket":1,"symbol":"XAUUSDc","type":"buy","volume":0.05,"time":1,"price":3684.52,"sl":null,"tp":null,"profit":0.00,"swap":0.00,"comment":"","magic":18446744073709551615}],"pos_hash":"a","total_positions":1}`
+    expect(samplesRequestSchema.parse(JSON.parse(pos)).positions?.[0]?.magic).toBeUndefined()
+  })
+
   it('"-0" mà DoubleToString có thể sinh ra vẫn là số hợp lệ', () => {
     const body = `{${ident},"seq":6,"samples":[{"t":1,"eq":1.00,"bal":1.00,"fl":-0.00,"ml":null}]}`
     expect(samplesRequestSchema.safeParse(JSON.parse(body)).success).toBe(true)
